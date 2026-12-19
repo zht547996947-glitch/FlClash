@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:fl_clash/common/app_localizations.dart';
@@ -208,17 +209,50 @@ class Windows {
   static const _seeMaskNoCloseProcess = 0x00000040;
   static const _seeMaskFlagNoUi = 0x00000400;
   static const _stillActive = 259;
-  late DynamicLibrary _shell32;
   late DynamicLibrary _kernel32;
 
   Windows._internal() {
-    _shell32 = DynamicLibrary.open('shell32.dll');
     _kernel32 = DynamicLibrary.open('kernel32.dll');
   }
 
   factory Windows() {
     _instance ??= Windows._internal();
     return _instance!;
+  }
+
+  static (bool, int) _shellExecuteRunas(
+    String command,
+    String arguments,
+    bool showWindow,
+    bool keepProcessHandle,
+  ) {
+    final shell32 = DynamicLibrary.open('shell32.dll');
+    final commandPtr = command.toNativeUtf16();
+    final argumentsPtr = arguments.toNativeUtf16();
+    final operationPtr = 'runas'.toNativeUtf16();
+    final info = calloc<_ShellExecuteInfoW>();
+    try {
+      info.ref
+        ..cbSize = sizeOf<_ShellExecuteInfoW>()
+        ..fMask =
+            _seeMaskFlagNoUi | (keepProcessHandle ? _seeMaskNoCloseProcess : 0)
+        ..lpVerb = operationPtr
+        ..lpFile = commandPtr
+        ..lpParameters = argumentsPtr
+        ..nShow = showWindow ? _swShowNormal : _swHide;
+      final shellExecuteEx = shell32
+          .lookupFunction<
+            Int32 Function(Pointer<_ShellExecuteInfoW>),
+            int Function(Pointer<_ShellExecuteInfoW>)
+          >('ShellExecuteExW');
+      final ok = shellExecuteEx(info) != 0;
+      return (ok, ok ? info.ref.hProcess : 0);
+    } finally {
+      calloc.free(info);
+      calloc.free(commandPtr);
+      calloc.free(argumentsPtr);
+      calloc.free(operationPtr);
+    }
   }
 
   /// Returns `null` if launching fails (including UAC cancel); returns `0` when
@@ -230,48 +264,31 @@ class Windows {
     bool showWindow = true,
     Duration? waitExit,
   }) async {
-    final commandPtr = command.toNativeUtf16();
-    final argumentsPtr = arguments.toNativeUtf16();
-    final operationPtr = 'runas'.toNativeUtf16();
-    final info = calloc<_ShellExecuteInfoW>();
+    final keepHandle = waitExit != null;
+    final (launched, process) = await Isolate.run(
+      () => _shellExecuteRunas(command, arguments, showWindow, keepHandle),
+    );
+    if (!launched) {
+      commonPrint.log(
+        'windows runas failed: $command $arguments',
+        logLevel: LogLevel.warning,
+      );
+      return null;
+    }
+    if (waitExit == null || process == 0) {
+      return 0;
+    }
     final exitCode = calloc<Uint32>();
-    try {
-      info.ref
-        ..cbSize = sizeOf<_ShellExecuteInfoW>()
-        ..fMask =
-            _seeMaskFlagNoUi | (waitExit != null ? _seeMaskNoCloseProcess : 0)
-        ..lpVerb = operationPtr
-        ..lpFile = commandPtr
-        ..lpParameters = argumentsPtr
-        ..nShow = showWindow ? _swShowNormal : _swHide;
-      final shellExecuteEx = _shell32
-          .lookupFunction<
-            Int32 Function(Pointer<_ShellExecuteInfoW>),
-            int Function(Pointer<_ShellExecuteInfoW>)
-          >('ShellExecuteExW');
-      if (shellExecuteEx(info) == 0) {
-        commonPrint.log(
-          'windows runas failed: $command $arguments',
-          logLevel: LogLevel.warning,
+    final getExitCodeProcess = _kernel32
+        .lookupFunction<
+          Int32 Function(IntPtr, Pointer<Uint32>),
+          int Function(int, Pointer<Uint32>)
+        >('GetExitCodeProcess');
+    final closeHandle = _kernel32
+        .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+          'CloseHandle',
         );
-        return null;
-      }
-      if (waitExit == null) {
-        return 0;
-      }
-      final process = info.ref.hProcess;
-      if (process == 0) {
-        return 0;
-      }
-      final getExitCodeProcess = _kernel32
-          .lookupFunction<
-            Int32 Function(IntPtr, Pointer<Uint32>),
-            int Function(int, Pointer<Uint32>)
-          >('GetExitCodeProcess');
-      final closeHandle = _kernel32
-          .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
-            'CloseHandle',
-          );
+    try {
       try {
         final stopwatch = Stopwatch()..start();
         while (getExitCodeProcess(process, exitCode) != 0 &&
@@ -285,11 +302,7 @@ class Windows {
       commonPrint.log('windows runas exit code: ${exitCode.value}');
       return exitCode.value;
     } finally {
-      calloc.free(info);
       calloc.free(exitCode);
-      calloc.free(commandPtr);
-      calloc.free(argumentsPtr);
-      calloc.free(operationPtr);
     }
   }
 

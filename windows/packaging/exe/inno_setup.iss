@@ -1,6 +1,8 @@
 [Setup]
 AppId={{APP_ID}}
 AppVersion={{APP_VERSION}}
+VersionInfoVersion={{APP_VERSION_NUMERIC}}
+VersionInfoTextVersion={{APP_VERSION}}
 AppName={{DISPLAY_NAME}}
 AppPublisher={{PUBLISHER_NAME}}
 AppPublisherURL={{PUBLISHER_URL}}
@@ -60,25 +62,35 @@ end;
 procedure KillProcesses;
 var
   AppDir: String;
+  HelperDir: String;
   ResultCode: Integer;
 begin
   AppDir := AddBackslash(ExpandConstant('{app}'));
   StringChangeEx(AppDir, '''', '''''', True);
+  HelperDir := AddBackslash(ExpandConstant('{autopf64}\FlClashHelperService'));
+  StringChangeEx(HelperDir, '''', '''''', True);
   Exec('powershell.exe',
     '-NoProfile -NonInteractive -Command "Get-Process -Name FlClash,FlClashCore,FlClashHelperService -ErrorAction SilentlyContinue | ' +
-    'Where-Object { $_.Path -and $_.Path.StartsWith(''' + AppDir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"',
+    'Where-Object { $_.Path -and ($_.Path.StartsWith(''' + AppDir + ''', [StringComparison]::OrdinalIgnoreCase) -or $_.Path.StartsWith(''' + HelperDir + ''', [StringComparison]::OrdinalIgnoreCase)) } | Stop-Process -Force"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure UnregisterHelperService;
 var
   HelperPath: String;
+  InstalledHelperPath: String;
   ResultCode: Integer;
 begin
   HelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
   if FileExists(HelperPath) then
   begin
     Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exit;
+  end;
+  InstalledHelperPath := ExpandConstant('{autopf64}\FlClashHelperService\FlClashHelperService.exe');
+  if FileExists(InstalledHelperPath) then
+  begin
+    Exec(InstalledHelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
 
@@ -121,7 +133,7 @@ begin
   AppPath := ExpandConstant('{app}\{{EXECUTABLE_NAME}}');
   if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{{DISPLAY_NAME}}', Value) and PointsIntoApp(Value) then
   begin
-    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{{DISPLAY_NAME}}', AppPath);
+    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{{DISPLAY_NAME}}', '"' + AppPath + '"');
   end;
 
   Schemes := ProtocolSchemes;
@@ -173,14 +185,6 @@ begin
   end;
 end;
 
-function InitializeUninstall(): Boolean;
-begin
-  UnregisterHelperService;
-  KillProcesses;
-  ClearStaleProxy;
-  Result := True;
-end;
-
 // path_provider names these folders after CompanyName and ProductName in
 // windows/runner/Runner.rc.
 procedure RemoveUserData;
@@ -193,7 +197,13 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
+  begin
+    UnregisterHelperService;
+    KillProcesses;
+    ClearStaleProxy;
+  end
+  else if CurUninstallStep = usPostUninstall then
   begin
     RemoveUserRegistrations;
     if not UninstallSilent and (MsgBox(CustomMessage('RemoveUserData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then

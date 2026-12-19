@@ -75,12 +75,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         window_message_(hwnd, message, wparam, lparam, &window_result)) {
       return window_result;
     }
-  }
-
-  switch (message) {
-    case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
-      break;
+    if (message == WM_FONTCHANGE) {
+      if (auto* engine = flutter_controller_->engine()) {
+        engine->ReloadSystemFonts();
+      }
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

@@ -36,40 +36,55 @@ const _processQueryLimitedInformation = 0x1000;
 const _errorInvalidParameter = 87;
 const _stillActive = 259;
 
+typedef _OpenProcessNative = Pointer<Void> Function(Uint32, Int32, Uint32);
+typedef _OpenProcessDart = Pointer<Void> Function(int, int, int);
+typedef _GetLastErrorNative = Uint32 Function();
+typedef _GetLastErrorDart = int Function();
+typedef _GetExitCodeProcessNative = Int32 Function(Pointer<Void>, Pointer<Uint32>);
+typedef _GetExitCodeProcessDart = int Function(Pointer<Void>, Pointer<Uint32>);
+typedef _CloseHandleNative = Int32 Function(Pointer<Void>);
+typedef _CloseHandleDart = int Function(Pointer<Void>);
+
+final class _WindowsKernel32 {
+  static final _lib = DynamicLibrary.open('kernel32.dll');
+  static final openProcess = _lib.lookupFunction<_OpenProcessNative, _OpenProcessDart>(
+    'OpenProcess',
+    isLeaf: true,
+  );
+  static final getLastError = _lib.lookupFunction<_GetLastErrorNative, _GetLastErrorDart>(
+    'GetLastError',
+    isLeaf: true,
+  );
+  static final getExitCodeProcess =
+      _lib.lookupFunction<_GetExitCodeProcessNative, _GetExitCodeProcessDart>(
+        'GetExitCodeProcess',
+        isLeaf: true,
+      );
+  static final closeHandle = _lib.lookupFunction<_CloseHandleNative, _CloseHandleDart>(
+    'CloseHandle',
+    isLeaf: true,
+  );
+}
+
 // A Helper-spawned Core belongs to SYSTEM; OpenProcess fails with
 // ERROR_INVALID_PARAMETER only when no such process exists.
 bool _isWindowsProcessAlive(int pid) {
-  final kernel32 = DynamicLibrary.open('kernel32.dll');
-  final openProcess = kernel32
-      .lookupFunction<
-        Pointer<Void> Function(Uint32, Int32, Uint32),
-        Pointer<Void> Function(int, int, int)
-      >('OpenProcess');
-  final getLastError = kernel32
-      .lookupFunction<Uint32 Function(), int Function()>('GetLastError');
-  final getExitCodeProcess = kernel32
-      .lookupFunction<
-        Int32 Function(Pointer<Void>, Pointer<Uint32>),
-        int Function(Pointer<Void>, Pointer<Uint32>)
-      >('GetExitCodeProcess');
-  final closeHandle = kernel32
-      .lookupFunction<
-        Int32 Function(Pointer<Void>),
-        int Function(Pointer<Void>)
-      >('CloseHandle');
-
-  final handle = openProcess(_processQueryLimitedInformation, 0, pid);
+  final handle = _WindowsKernel32.openProcess(
+    _processQueryLimitedInformation,
+    0,
+    pid,
+  );
   if (handle == nullptr) {
-    return getLastError() != _errorInvalidParameter;
+    return _WindowsKernel32.getLastError() != _errorInvalidParameter;
   }
   final exitCode = calloc<Uint32>();
   try {
-    if (getExitCodeProcess(handle, exitCode) == 0) {
+    if (_WindowsKernel32.getExitCodeProcess(handle, exitCode) == 0) {
       return true;
     }
     return exitCode.value == _stillActive;
   } finally {
     calloc.free(exitCode);
-    closeHandle(handle);
+    _WindowsKernel32.closeHandle(handle);
   }
 }

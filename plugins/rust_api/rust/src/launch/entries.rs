@@ -4,8 +4,12 @@ pub const STARTUP_APPROVED_KEY: &str =
 
 pub const STARTUP_APPROVED_ENABLED: [u8; 12] = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
-pub fn run_value(executable: &str) -> &str {
-    executable
+pub fn run_value(executable: &str) -> String {
+    format!(r#""{executable}""#)
+}
+
+pub fn matches_run_value(value: &str, executable: &str) -> bool {
+    value == executable || value == run_value(executable)
 }
 
 /// Task Manager disables a Run entry with an odd first byte.
@@ -53,10 +57,18 @@ mod tests {
     }
 
     #[test]
-    fn the_run_value_is_the_unquoted_path() {
+    fn the_run_value_is_the_quoted_path() {
         assert_eq!(
             run_value(r"C:\Program Files\FlClash\FlClash.exe"),
-            r"C:\Program Files\FlClash\FlClash.exe",
+            r#""C:\Program Files\FlClash\FlClash.exe""#,
         );
+        assert!(matches_run_value(
+            r"C:\Program Files\FlClash\FlClash.exe",
+            r"C:\Program Files\FlClash\FlClash.exe",
+        ));
+        assert!(matches_run_value(
+            r#""C:\Program Files\FlClash\FlClash.exe""#,
+            r"C:\Program Files\FlClash\FlClash.exe",
+        ));
     }
 }

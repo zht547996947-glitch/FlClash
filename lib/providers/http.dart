@@ -33,7 +33,8 @@ class FlClashHttpOverrides extends HttpOverrides {
 
   static String findProxyFor(ProviderContainer container, Uri url) {
     final read = container.read;
-    if ([localhost].contains(url.host)) {
+    if (const {'127.0.0.1', 'localhost', '::1'}
+        .contains(url.host.toLowerCase())) {
       return 'DIRECT';
     }
     final isStart = read(isStartProvider);

@@ -96,7 +96,10 @@ mod windows {
             .map_err(|e| format!("Hotkey job lock poisoned: {e}"))?
             .send(job)
             .map_err(|_| "Hotkey thread has stopped".to_owned())?;
-        unsafe { PostThreadMessageW(owner.thread_id, WM_APP, 0, 0) };
+        let posted = unsafe { PostThreadMessageW(owner.thread_id, WM_APP, 0, 0) };
+        if posted == 0 {
+            return Err("Failed to wake hotkey thread".to_owned());
+        }
         rx.recv()
             .map_err(|_| "Hotkey thread dropped the request".to_owned())
     }

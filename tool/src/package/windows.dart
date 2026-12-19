@@ -42,6 +42,18 @@ String isccPath() {
   return 'iscc';
 }
 
+String numericInnoVersion(String pubspecVersion) {
+  final base = pubspecVersion.split('+').first.split('-').first;
+  final parts = base
+      .split('.')
+      .map((part) => int.tryParse(part) ?? 0)
+      .toList();
+  while (parts.length < 4) {
+    parts.add(0);
+  }
+  return parts.take(4).join('.');
+}
+
 Map<String, String> innoVariables(
   PackageContext context,
   Map<String, dynamic> config, {
@@ -53,6 +65,7 @@ Map<String, String> innoVariables(
     'APP_ID': config['app_id'] as String,
     'APP_NAME': appName,
     'APP_VERSION': context.pubspecVersion,
+    'APP_VERSION_NUMERIC': numericInnoVersion(context.pubspecVersion),
     'DISPLAY_NAME': config['display_name'] as String,
     'PUBLISHER_NAME': config['publisher'] as String,
     'PUBLISHER_URL': config['publisher_url'] as String,
