@@ -47,6 +47,12 @@ class FixedList<T> {
 
   List<T> get list => _snapshot ??= List.unmodifiable(_list);
 
+  List<T> recentReversed(int limit) {
+    if (limit <= 0 || _list.isEmpty) return const [];
+    final start = _list.length > limit ? _list.length - limit : 0;
+    return [for (var i = _list.length - 1; i >= start; i--) _list[i]];
+  }
+
   int get length => _list.length;
 
   T operator [](int index) => _list[index];
