@@ -97,9 +97,7 @@ mixin OptimisticMixin<T> on AsyncNotifierMixin<T> {
   void _reread() {
     final since = _writes.started;
     _query?.call().then((rows) {
-      if (!ref.mounted) {
-        return;
-      }
+      if (!ref.mounted) return;
       if (_writes.admit(since: since)) {
         value = rows;
       } else if (_writes.idle) {
@@ -144,9 +142,7 @@ class Profiles extends _$Profiles {
   @override
   List<Profile> build() {
     ref.listen(profilesStreamProvider, (_, next) {
-      if (_writes.admit()) {
-        state = next.value ?? [];
-      }
+      if (_writes.admit()) state = next.value ?? [];
     });
     return ref.read(profilesStreamProvider).value ?? [];
   }
@@ -154,9 +150,7 @@ class Profiles extends _$Profiles {
   void _reread() {
     final since = _writes.started;
     database.profilesDao.query().get().then((rows) {
-      if (!ref.mounted) {
-        return;
-      }
+      if (!ref.mounted) return;
       if (_writes.admit(since: since)) {
         state = rows;
       } else if (_writes.idle) {
@@ -165,11 +159,10 @@ class Profiles extends _$Profiles {
     }, onError: _reportReread);
   }
 
-  void _optimistic(List<Profile> next, FutureOr<void> Function() action) {
-    unawaited(
-      _optimisticAsync(next, action).catchError(_reportOptimisticFailure),
-    );
-  }
+  void _optimistic(List<Profile> next, FutureOr<void> Function() action) =>
+      unawaited(
+        _optimisticAsync(next, action).catchError(_reportOptimisticFailure),
+      );
 
   var _queue = Future<void>.value();
 

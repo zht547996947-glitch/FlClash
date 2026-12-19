@@ -494,7 +494,6 @@ class _TableState<T> extends ConsumerState<_Table<T>>
             inputs: [
               widget.items,
               context.appLocalizations,
-              DashboardColors.of(context),
               _sort,
               index,
               rowHeight,

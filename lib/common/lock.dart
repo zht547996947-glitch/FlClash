@@ -28,7 +28,7 @@ class SingleInstanceLock {
     try {
       final lockFilePath = await resolvePath();
       final lockFile = File(lockFilePath);
-      await lockFile.create(recursive: true);
+      await lockFile.create();
       file = await lockFile.open(mode: FileMode.write);
       await file.lock();
       _accessFile = file;
