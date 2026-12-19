@@ -100,6 +100,7 @@ class _OverviewState extends ConsumerState<_Overview>
           connected,
           widget.filter,
           scale,
+          l,
         ],
         builder: (context) {
           final captured = enabled && feed.capturing == true;

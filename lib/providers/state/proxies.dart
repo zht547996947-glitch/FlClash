@@ -243,6 +243,12 @@ Set<String> unfoldSet(Ref ref) {
 
 @riverpod
 SelectedProxyState realSelectedProxyState(Ref ref, String proxyName) {
+  final isGroup = ref.watch(
+    groupsProvider.select((groups) => groups.getGroup(proxyName) != null),
+  );
+  if (!isGroup) {
+    return SelectedProxyState(proxyName: proxyName);
+  }
   final groups = ref.watch(groupsProvider);
   final selectedMap = ref.watch(selectedMapProvider);
   return computeRealSelectedProxyState(

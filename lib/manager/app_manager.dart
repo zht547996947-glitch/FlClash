@@ -235,8 +235,13 @@ class AppSidebarContainer extends ConsumerWidget {
 
   const AppSidebarContainer({super.key, required this.child});
 
-  void _updateSideBarWidth(WidgetRef ref, double contentWidth) {
+  void _updateSideBarWidth(
+    BuildContext context,
+    WidgetRef ref,
+    double contentWidth,
+  ) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
       ref.read(sideWidthProvider.notifier).value =
           ref.read(viewSizeProvider.select((state) => state.width)) -
           contentWidth;
@@ -302,8 +307,8 @@ class AppSidebarContainer extends ConsumerWidget {
             flex: 1,
             child: ClipRect(
               child: LayoutBuilder(
-                builder: (_, constraints) {
-                  _updateSideBarWidth(ref, constraints.maxWidth);
+                builder: (context, constraints) {
+                  _updateSideBarWidth(context, ref, constraints.maxWidth);
                   return _SidePaddingRemoved(
                     left: hasSidebar && isLtr,
                     right: hasSidebar && !isLtr,

@@ -228,7 +228,7 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
         _requests = ref.read(requestsProvider).recentReversed(_maxFeedRows);
         _allRequests = null;
       case DashboardFeed.dns:
-        _queries = ref.read(dnsQueriesProvider).list.reversed.toList();
+        _queries = ref.read(dnsQueriesProvider).recentReversed(_maxFeedRows);
       case DashboardFeed.connections:
         break;
     }
@@ -494,6 +494,7 @@ class _TableState<T> extends ConsumerState<_Table<T>>
             inputs: [
               widget.items,
               context.appLocalizations,
+              DashboardColors.of(context),
               _sort,
               index,
               rowHeight,

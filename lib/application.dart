@@ -118,11 +118,18 @@ class ApplicationState extends ConsumerState<Application> {
 
   void _autoUpdateProfilesTask() {
     _autoUpdateProfilesTaskTimer = Timer(const Duration(minutes: 20), () async {
-      await ref.read(resourcesActionProvider.notifier).autoUpdate();
-      if (!mounted) {
-        return;
+      try {
+        await ref.read(resourcesActionProvider.notifier).autoUpdate();
+      } catch (e, s) {
+        commonPrint.log(
+          'autoUpdateProfilesTask error: $e\n$s',
+          logLevel: LogLevel.warning,
+        );
+      } finally {
+        if (mounted) {
+          _autoUpdateProfilesTask();
+        }
       }
-      _autoUpdateProfilesTask();
     });
   }
 

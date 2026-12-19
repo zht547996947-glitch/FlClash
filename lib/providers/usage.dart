@@ -55,22 +55,50 @@ String usageShownName(
 
 typedef UsageTop = ({List<UsageRank> rows, int count});
 
-/// [read] now and after every stored batch, one read at a time.
+/// [read] now and after every stored batch, coalescing overlapping updates
+/// so slow queries never build an unbounded backlog.
 Stream<T> _watched<T>(Future<T> Function() read) {
   StreamSubscription<void>? updates;
-  late final StreamController<void> changes;
-  changes = StreamController<void>(
+  late final StreamController<T> controller;
+  var running = false;
+  var pending = false;
+
+  Future<void> trigger() async {
+    if (running) {
+      pending = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        pending = false;
+        final value = await read();
+        if (controller.isClosed) return;
+        controller.add(value);
+      } while (pending && !controller.isClosed);
+    } catch (error, stackTrace) {
+      if (!controller.isClosed) {
+        controller.addError(error, stackTrace);
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  controller = StreamController<T>(
     onListen: () {
-      updates = usageDatabase.tableUpdates().listen((_) => changes.add(null));
-      changes.add(null);
+      updates = usageDatabase.tableUpdates().listen((_) {
+        unawaited(trigger());
+      });
+      unawaited(trigger());
     },
     onCancel: () {
       final cancelled = updates?.cancel();
-      unawaited(changes.close());
+      unawaited(controller.close());
       return cancelled;
     },
   );
-  return changes.stream.asyncMap((_) => read());
+  return controller.stream;
 }
 
 /// One sum for each bar of [range].
