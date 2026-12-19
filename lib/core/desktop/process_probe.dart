@@ -40,30 +40,33 @@ typedef _OpenProcessNative = Pointer<Void> Function(Uint32, Int32, Uint32);
 typedef _OpenProcessDart = Pointer<Void> Function(int, int, int);
 typedef _GetLastErrorNative = Uint32 Function();
 typedef _GetLastErrorDart = int Function();
-typedef _GetExitCodeProcessNative = Int32 Function(Pointer<Void>, Pointer<Uint32>);
-typedef _GetExitCodeProcessDart = int Function(Pointer<Void>, Pointer<Uint32>);
+typedef _GetExitCodeNative = Int32 Function(Pointer<Void>, Pointer<Uint32>);
+typedef _GetExitCodeDart = int Function(Pointer<Void>, Pointer<Uint32>);
 typedef _CloseHandleNative = Int32 Function(Pointer<Void>);
 typedef _CloseHandleDart = int Function(Pointer<Void>);
 
 final class _WindowsKernel32 {
   static final _lib = DynamicLibrary.open('kernel32.dll');
-  static final openProcess = _lib.lookupFunction<_OpenProcessNative, _OpenProcessDart>(
-    'OpenProcess',
-    isLeaf: true,
-  );
-  static final getLastError = _lib.lookupFunction<_GetLastErrorNative, _GetLastErrorDart>(
-    'GetLastError',
-    isLeaf: true,
-  );
-  static final getExitCodeProcess =
-      _lib.lookupFunction<_GetExitCodeProcessNative, _GetExitCodeProcessDart>(
+  static final openProcess = _lib
+      .lookupFunction<_OpenProcessNative, _OpenProcessDart>(
+        'OpenProcess',
+        isLeaf: true,
+      );
+  static final getLastError = _lib
+      .lookupFunction<_GetLastErrorNative, _GetLastErrorDart>(
+        'GetLastError',
+        isLeaf: true,
+      );
+  static final getExitCodeProcess = _lib
+      .lookupFunction<_GetExitCodeNative, _GetExitCodeDart>(
         'GetExitCodeProcess',
         isLeaf: true,
       );
-  static final closeHandle = _lib.lookupFunction<_CloseHandleNative, _CloseHandleDart>(
-    'CloseHandle',
-    isLeaf: true,
-  );
+  static final closeHandle = _lib
+      .lookupFunction<_CloseHandleNative, _CloseHandleDart>(
+        'CloseHandle',
+        isLeaf: true,
+      );
 }
 
 // A Helper-spawned Core belongs to SYSTEM; OpenProcess fails with

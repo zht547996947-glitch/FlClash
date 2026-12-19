@@ -108,9 +108,7 @@ NavigationState navigationState(Ref ref) {
   final pageLabel = ref.watch(shownPageLabelProvider);
   final navigationItems = ref.watch(currentNavigationItemsStateProvider).value;
   final viewMode = ref.watch(viewModeProvider);
-  final locale = ref.watch(
-    appSettingProvider.select((state) => state.locale),
-  );
+  final locale = ref.watch(appSettingProvider.select((s) => s.locale));
   final index = navigationItems.lastIndexWhere(
     (element) => element.label == pageLabel,
   );

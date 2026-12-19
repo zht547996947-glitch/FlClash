@@ -44,10 +44,7 @@ String isccPath() {
 
 String numericInnoVersion(String pubspecVersion) {
   final base = pubspecVersion.split('+').first.split('-').first;
-  final parts = base
-      .split('.')
-      .map((part) => int.tryParse(part) ?? 0)
-      .toList();
+  final parts = [for (final part in base.split('.')) int.tryParse(part) ?? 0];
   while (parts.length < 4) {
     parts.add(0);
   }
